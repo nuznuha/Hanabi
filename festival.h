@@ -20,9 +20,12 @@ void festivalDraw();
 void festivalSetNight(float n);
 float festivalGetNight();
 
-// "NIGHT MODE" button (drawn by the festival module, clicked via the scene manager)
-void festivalShowNightButton(bool show);          // show / hide the button
-bool festivalNightButtonHit(float x, float y);    // x,y in scene coordinates (0..1280, 0..720)
+// Round shirt-style button (bottom-right). It shows the mode a click switches TO:
+// a MOON while it is day (click -> night) and a SUN while it is night (click -> day).
+// Drawn by the festival module, clicked via the scene manager.
+void festivalSetModeButton(bool show, bool showSun);   // show / hide, and which icon
+void festivalPressButton();                            // click animation
+bool festivalModeButtonHit(float x, float y);     // x,y in scene coordinates (0..1280, 0..720)
 void festivalSetMouse(float x, float y);          // for the hover effect
 
 #endif

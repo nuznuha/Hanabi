@@ -17,9 +17,9 @@ void  sceneInit();                       // call once after window creation
 void  sceneUpdate(float dt);             // call every frame
 void  sceneDraw();                       // call from display()
 void  sceneKeyboard(unsigned char key);  // Space, R, N, (M = sound later)
-void  sceneMouse(int button, int state, int x, int y);   // click on the NIGHT MODE button
+void  sceneMouse(int button, int state, int x, int y);   // click on the sun/moon button
 void  sceneMouseMove(int x, int y);                      // hover effect + hand cursor
-void  sceneStartNight();                 // begin the sunset -> night transition
+void  sceneToggleMode();                 // day <-> night (sunset / sunrise)
 Scene sceneCurrent();
 bool  scenePaused();
 

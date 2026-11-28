@@ -37,7 +37,10 @@ inline void  setCol(Col c, float a = 1.0f) { glColor4f(c.r, c.g, c.b, a); }
 
 float g_night = 0.0f;                 // 0 day .. 1 night
 float g_lamp  = 0.0f;                 // lanterns / windows light up a little after the sky turns dark
-bool  g_showBtn = false;              // 'Night Mode' button visible?
+bool  g_showBtn = false;              // sun/moon button visible?
+int   g_btnSunTarget = 0;             // 1 = the button shows a SUN (night mode: click -> day), 0 = MOON (day mode: click -> night)
+float g_btnMix = 0.0f;                // eased icon blend: 0 = moon, 1 = sun
+float g_btnPress = 0.0f;              // click 'squish' animation
 float g_mx = -1.0f, g_my = -1.0f;     // mouse position in scene coordinates (hover)
 float g_time  = 0.0f;
 Col   g_haze  = {0.8f, 0.9f, 1.0f};   // distance haze colour (= sky colour at horizon)
@@ -935,27 +938,61 @@ void spawnSmoke(int stall, float x, float y, float z) {
 }
 
 
-// ================================================================ "NIGHT MODE" BUTTON
-const float NB_X = 1040.0f, NB_Y = 640.0f, NB_W = 200.0f, NB_H = 50.0f;
-void pill(float x, float y, float w, float h) {
-    rect(x + h / 2, y, w - h, h); circle(x + h / 2, y + h / 2, h / 2, 24); circle(x + w - h / 2, y + h / 2, h / 2, 24);
-}
-void bitmapText(float x, float y, const char* s, void* font) {
-    glRasterPos2f(x, y); for (const char* p = s; *p; ++p) glutBitmapCharacter(font, *p);
-}
-void drawNightButton() {
+// ================================================================ SUN / MOON BUTTON (small, round, bottom-right)
+// Day mode shows a MOON (click -> night), night mode shows a SUN (click -> day).
+const float MB_X = 1230.0f, MB_Y = 54.0f, MB_R = 28.0f;
+void drawModeButton() {
     if (!g_showBtn) return;
-    bool hov = g_mx >= NB_X && g_mx <= NB_X + NB_W && g_my >= NB_Y && g_my <= NB_Y + NB_H;
-    float pulse = 0.5f + 0.5f * sinf(g_time * 3.0f);
-    Col fill = hov ? C(0.22f, 0.24f, 0.62f) : C(0.10f, 0.12f, 0.36f);
-    glowEllipse(NB_X + NB_W / 2, NB_Y + NB_H / 2, NB_W * 0.75f, NB_H * 1.1f, C(1.0f, 0.8f, 0.35f), (hov ? 0.5f : 0.25f) + 0.2f * pulse);
-    setCol(C(1.0f, 0.82f, 0.35f)); pill(NB_X - 3, NB_Y - 3, NB_W + 6, NB_H + 6);
-    setCol(fill); pill(NB_X, NB_Y, NB_W, NB_H);
-    float mx = NB_X + NB_H / 2 + 4, my = NB_Y + NB_H / 2;                      // crescent moon icon
-    setCol(C(0.98f, 0.95f, 0.78f)); circle(mx, my, 13, 20);
-    setCol(fill); circle(mx + 6, my + 4, 11, 20);
-    setCol(C(1, 1, 1)); bitmapText(NB_X + 56, NB_Y + NB_H / 2 - 6, "NIGHT MODE", GLUT_BITMAP_HELVETICA_18);
-    setCol(C(1, 1, 1), 0.85f); bitmapText(NB_X + 70, NB_Y - 18, "(or press N)", GLUT_BITMAP_HELVETICA_12);
+    float dxm = g_mx - MB_X, dym = g_my - MB_Y;
+    bool hov = (dxm * dxm + dym * dym) <= (MB_R + 10) * (MB_R + 10);
+    float n = 1.0f - g_btnMix;                  // 1 = moon, 0 = sun (cross-fades when you click)
+    float sunA = 1.0f - n, moonA = n;
+    float r = MB_R * (hov ? 1.12f : 1.0f) * (1.0f - 0.2f * g_btnPress);
+    float cx = MB_X, cy = MB_Y;
+    float pulse = 0.5f + 0.5f * sinf(g_time * 2.5f);
+
+    // soft glows
+    glowCircle(cx, cy, r * 2.7f, C(1.0f, 0.60f, 0.15f), sunA * (0.55f + 0.25f * pulse + (hov ? 0.2f : 0.0f)));
+    glowCircle(cx, cy, r * 2.4f, C(0.65f, 0.75f, 1.00f), moonA * (0.50f + 0.20f * pulse + (hov ? 0.2f : 0.0f)));
+
+    if (sunA > 0.01f) {                         // ---- SUN: glowing ball with turning rays
+        for (int i = 0; i < 12; i++) {          // long rays
+            float a = g_time * 0.35f + i * PI / 6.0f, w = 0.13f;
+            setCol(C(1.0f, 0.72f, 0.15f), sunA);
+            tri(cx + cosf(a - w) * r * 1.08f, cy + sinf(a - w) * r * 1.08f, cx + cosf(a + w) * r * 1.08f, cy + sinf(a + w) * r * 1.08f,
+                cx + cosf(a) * r * 1.78f, cy + sinf(a) * r * 1.78f);
+        }
+        for (int i = 0; i < 12; i++) {          // short rays in between, turning the other way
+            float a = -g_time * 0.25f + (i + 0.5f) * PI / 6.0f, w = 0.10f;
+            setCol(C(1.0f, 0.86f, 0.30f), sunA * 0.9f);
+            tri(cx + cosf(a - w) * r * 1.08f, cy + sinf(a - w) * r * 1.08f, cx + cosf(a + w) * r * 1.08f, cy + sinf(a + w) * r * 1.08f,
+                cx + cosf(a) * r * 1.42f, cy + sinf(a) * r * 1.42f);
+        }
+        for (int i = 0; i < 8; i++) {           // ball: orange edge -> pale yellow centre
+            float t = i / 7.0f;
+            setCol(mix(C(1.0f, 0.52f, 0.08f), C(1.0f, 0.97f, 0.66f), t), sunA);
+            circle(cx, cy, r * (1.0f - t * 0.78f), 36);
+        }
+    }
+    if (moonA > 0.01f) {                        // ---- MOON: shaded sphere with craters and twinkling stars
+        for (int i = 0; i < 8; i++) {
+            float t = i / 7.0f, rr = r * (1.0f - t * 0.55f);
+            setCol(mix(C(0.60f, 0.67f, 0.86f), C(0.99f, 0.97f, 0.86f), t), moonA);
+            circle(cx - r * 0.18f * t, cy + r * 0.18f * t, rr, 36);
+        }
+        setCol(C(0.68f, 0.71f, 0.80f), moonA * 0.75f);
+        circle(cx - r * 0.35f, cy + r * 0.30f, r * 0.20f, 16);
+        circle(cx + r * 0.30f, cy - r * 0.15f, r * 0.16f, 16);
+        circle(cx - r * 0.05f, cy - r * 0.45f, r * 0.12f, 14);
+        circle(cx + r * 0.38f, cy + r * 0.36f, r * 0.09f, 12);
+        setCol(C(1.0f, 1.0f, 1.0f), moonA * 0.45f);
+        circle(cx - r * 0.40f, cy + r * 0.36f, r * 0.07f, 10);
+        for (int i = 0; i < 3; i++) {           // little stars around the moon
+            float a = 0.9f + i * 2.2f, tw = 0.5f + 0.5f * sinf(g_time * 3.0f + i * 2.0f);
+            setCol(C(1.0f, 1.0f, 0.9f), moonA * tw);
+            rect(cx + cosf(a) * r * 1.75f - 1.5f, cy + sinf(a) * r * 1.75f - 1.5f, 3.0f, 3.0f);
+        }
+    }
 }
 
 } // namespace
@@ -966,10 +1003,11 @@ void festivalSetNight(float n) {
     float t = clampf((g_night - 0.35f) / 0.5f, 0.0f, 1.0f);
     g_lamp = t * t * (3.0f - 2.0f * t);
 }
+float festivalGetNight() { return g_night; }
 void festivalSetMouse(float x, float y) { g_mx = x; g_my = y; }
-void festivalShowNightButton(bool show) { g_showBtn = show; }
-bool festivalNightButtonHit(float x, float y) { return x >= NB_X && x <= NB_X + NB_W && y >= NB_Y && y <= NB_Y + NB_H; }
-float festivalGetNight()       { return g_night; }
+void festivalSetModeButton(bool show, bool showSun) { g_showBtn = show; g_btnSunTarget = showSun ? 1 : 0; }
+void festivalPressButton() { g_btnPress = 1.0f; }
+bool festivalModeButtonHit(float x, float y) { float dx = x - MB_X, dy = y - MB_Y; return dx * dx + dy * dy <= (MB_R + 10) * (MB_R + 10); }
 
 void festivalInit() {
     srand(2026);
@@ -1059,6 +1097,13 @@ void festivalInit() {
 void festivalUpdate(float dt) {
     if (dt > 0.05f) dt = 0.05f;
     g_time += dt;
+    {   // icon swaps quickly between moon and sun, button squishes when clicked
+        float d = (g_btnSunTarget ? 1.0f : 0.0f) - g_btnMix, st = dt * 5.0f;
+        if (d > st) d = st;
+        if (d < -st) d = -st;
+        g_btnMix += d;
+        g_btnPress -= dt * 4.0f; if (g_btnPress < 0.0f) g_btnPress = 0.0f;
+    }
     for (int i = 0; i < NCLOUD; i++) { g_clouds[i].x += g_clouds[i].speed * dt; if (g_clouds[i].x > 1000) g_clouds[i].x = 300; }
     for (int i = 0; i < g_nPeople; i++) {
         Person& p = g_people[i];
@@ -1128,6 +1173,6 @@ void festivalDraw() {
     if (sunset > 0.01f) { setCol(C(1.0f, 0.5f, 0.2f), 0.16f * sunset); rect(0, 0, W, H); }
     drawPetals();
     drawVignette();
-    drawNightButton();
+    drawModeButton();
     glLineWidth(1.0f);
 }
