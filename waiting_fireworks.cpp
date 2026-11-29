@@ -330,7 +330,7 @@ void drawWaiting() {
     drawNightVeil(k);
 
     float a = pulseWindow(g_t, 0.8f, 7.8f, 1.0f);
-    goldText("WAITING FOR HANABI", 640, 650, 560, a);
+    goldText("WAITING FOR FIREWORKS", 640, 650, 560, a);
     captionText("Everyone is looking at the sky", 640, 616, 420, a);
 
     glPopAttrib();
